@@ -1,4 +1,4 @@
-from typing import AsyncIterator, Iterator
+from typing import AsyncIterator, Iterator, Optional
 
 import httpx
 import pytest
@@ -280,3 +280,25 @@ async def test_aiter_sse() -> None:
     assert events[0].data == "YH00\n+2\n10"
     assert events[0].id == ""
     assert events[0].retry is None
+
+
+@pytest.mark.asyncio
+async def test_aiter_sse_closes_text_iterator_on_early_exit() -> None:
+    closed = False
+
+    class Response(httpx.Response):
+        async def aiter_text(
+            self, chunk_size: Optional[int] = None
+        ) -> AsyncIterator[str]:
+            nonlocal closed
+            try:
+                yield "data: first\n\n"
+                yield "data: second\n\n"
+            finally:
+                closed = True
+
+    response = Response(200, headers={"content-type": "text/event-stream"})
+    events = EventSource(response).aiter_sse()
+    assert (await events.__anext__()).data == "first"
+    await events.aclose()
+    assert closed
