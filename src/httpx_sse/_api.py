@@ -77,9 +77,13 @@ async def aconnect_sse(
 
 async def _aiter_sse_lines(response: httpx.Response) -> AsyncIterator[str]:
     decoder = SSELineDecoder()
-    async for text in response.aiter_text():
-        for line in decoder.decode(text):
-            yield line
+    texts = cast(AsyncGenerator[str, None], response.aiter_text())
+    try:
+        async for text in texts:
+            for line in decoder.decode(text):
+                yield line
+    finally:
+        await texts.aclose()
     for line in decoder.flush():
         yield line
 
