@@ -115,7 +115,16 @@ _(Advanced)_
 
 However, `httpx-sse` does allow implementing reconnection by using the `Last-Event-ID` and reconnection time (in milliseconds), exposed as `sse.id` and `sse.retry` respectively.
 
-Here's how you might achieve this using [`stamina`](https://github.com/hynek/stamina)...
+Here's how you might achieve this using [`stamina`](https://github.com/hynek/stamina)
+25.2.0 or later, which supports retrying generator functions:
+
+One call to `iter_sse_retrying()` shares a single retry budget across all
+connections. Receiving events does not reset that budget. By default, Stamina
+stops retrying at 10 total attempts or once the retry timeout of 45 seconds
+is reached. A healthy stream can run longer than 45 seconds, but a subsequent
+read error may then be raised without reconnecting. A stream that ends normally
+is not retried. If you need a fresh retry budget after receiving an event, use
+a reconnect loop that resets its retry state at that point.
 
 ```python
 import time
