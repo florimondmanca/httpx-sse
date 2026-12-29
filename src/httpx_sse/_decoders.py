@@ -34,18 +34,16 @@ class SSELineDecoder:
         self.trailing_cr: bool = False
 
     def decode(self, text: str) -> list[str]:
-        # We always push a trailing `\r` into the next decode iteration.
-        if self.trailing_cr:
-            text = "\r" + text
-            self.trailing_cr = False
-        if text.endswith("\r"):
-            self.trailing_cr = True
-            text = text[:-1]
-
         if not text:
-            # NOTE: the edge case input of empty text doesn't occur in practice,
-            # because other httpx internals filter out this value
-            return []  # pragma: no cover
+            return []
+
+        # CR terminates a line immediately, even if the stream goes idle.
+        # A following LF belongs to that same line ending.
+        if self.trailing_cr:
+            text = text.removeprefix("\n")
+        self.trailing_cr = text.endswith("\r")
+        if not text:
+            return []
 
         trailing_newline = text[-1] in "\n\r"
         lines = _splitlines_sse(text)
@@ -69,12 +67,12 @@ class SSELineDecoder:
         return lines
 
     def flush(self) -> list[str]:
-        if not self.buffer and not self.trailing_cr:
+        self.trailing_cr = False
+        if not self.buffer:
             return []
 
         lines = ["".join(self.buffer)]
         self.buffer = []
-        self.trailing_cr = False
         return lines
 
 

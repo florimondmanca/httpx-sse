@@ -76,6 +76,15 @@ class TestSSELineDecoder:
         chunks = ["partial", " line\n", "another\n"]
         assert self._decode_chunks(chunks) == ["partial line", "another"]
 
+    def test_trailing_cr_already_ends_the_line(self) -> None:
+        decoder = SSELineDecoder()
+        assert decoder.decode("data: first\r") == ["data: first"]
+        assert decoder.decode("") == []
+        assert decoder.decode("\n") == []
+        assert decoder.decode("\r") == [""]
+        assert decoder.flush() == []
+        assert decoder.decode("\n") == [""]
+
     def test_trailing_cr_with_immediate_n(self) -> None:
         # \r at end of first chunk, \n at start of second chunk
         chunks = ["line1\r", "\nline2", "\n"]
