@@ -9,6 +9,24 @@ from httpx_sse import EventSource
 # https://html.spec.whatwg.org/multipage/server-sent-events.html#event-stream-interpretation  # noqa: E501
 
 
+def test_iter_sse_delivers_cr_terminated_event_before_next_read() -> None:
+    reads = []
+
+    class Body(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            for chunk in (b"data: ready\r\r", b": heartbeat\r\r"):
+                reads.append(chunk)
+                yield chunk
+
+    response = httpx.Response(
+        200,
+        headers={"content-type": "text/event-stream"},
+        stream=Body(),
+    )
+    assert next(EventSource(response).iter_sse()).data == "ready"
+    assert reads == [b"data: ready\r\r"]
+
+
 def test_iter_sse_whatwg_example1() -> None:
     class Body(httpx.SyncByteStream):
         def __iter__(self) -> Iterator[bytes]:
